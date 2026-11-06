@@ -48,6 +48,7 @@ export type AuditEntityType =
 	| 'device'
 	| 'setting'
 	| 'sync_log'
+	| 'enrollment'
 	| 'firmware'
 	| 'database'
 	| 'webhook_log';

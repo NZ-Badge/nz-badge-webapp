@@ -16,6 +16,13 @@ import {
 } from '$lib/services/subscribers';
 import { isDateKey } from '$lib/utils/date';
 import { withScheduleDays } from '$lib/services/enrollment-schedule';
+import {
+	alignEnrollmentFromRemote,
+	checkEnrollmentRemote,
+	EnrollmentRemoteCheckError
+} from '$lib/services/enrollment-remote-check';
+import { getAuditRequestInfo } from '$lib/services/audit';
+import { z } from 'zod';
 
 export const load: PageServerLoad = async ({ params, locals }) => {
 	await requirePageStaff(locals);
@@ -110,6 +117,31 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 	};
 };
 
+const remoteActionSchema = z.object({
+	subscriberId: z.coerce.number().int().positive(),
+	enrollmentId: z.coerce.number().int().positive()
+});
+
+type RemoteAction = 'checkEnrollmentRemote' | 'alignEnrollmentRemote';
+
+async function parseRemoteAction(request: Request, params: { id?: string }, action: RemoteAction) {
+	const data = await request.formData();
+	const parsed = remoteActionSchema.safeParse({
+		subscriberId: params.id,
+		enrollmentId: data.get('enrollmentId')
+	});
+	return parsed.success
+		? { ok: true as const, ...parsed.data }
+		: { ok: false as const, failure: fail(400, { error: 'Richiesta non valida', action }) };
+}
+
+function remoteActionFailure(err: unknown, action: RemoteAction, enrollmentId: number) {
+	if (err instanceof EnrollmentRemoteCheckError) {
+		return fail(404, { error: err.message, action, enrollmentId });
+	}
+	throw err;
+}
+
 function actionFailure(err: unknown, action: 'update' | 'delete') {
 	if (err instanceof SubscriberServiceError) {
 		const status = err.code === 'NOT_FOUND' ? 404 : 400;
@@ -189,6 +221,37 @@ export const actions: Actions = {
 			.where(and(eq(enrollments.id, enrollmentId), eq(enrollments.subscriberId, subscriberId)));
 
 		return { success: true, action: 'updateEnrollmentEndDate', enrollmentId };
+	},
+
+	checkEnrollmentRemote: async ({ request, params, locals }) => {
+		await requirePageStaff(locals);
+		const input = await parseRemoteAction(request, params, 'checkEnrollmentRemote');
+		if (!input.ok) return input.failure;
+
+		try {
+			const check = await checkEnrollmentRemote(input.subscriberId, input.enrollmentId);
+			return { action: 'checkEnrollmentRemote', enrollmentId: input.enrollmentId, check };
+		} catch (err) {
+			return remoteActionFailure(err, 'checkEnrollmentRemote', input.enrollmentId);
+		}
+	},
+
+	alignEnrollmentRemote: async (event) => {
+		const user = await requirePageStaff(event.locals);
+		const input = await parseRemoteAction(event.request, event.params, 'alignEnrollmentRemote');
+		if (!input.ok) return input.failure;
+
+		try {
+			const check = await alignEnrollmentFromRemote({
+				subscriberId: input.subscriberId,
+				enrollmentId: input.enrollmentId,
+				userId: user.id,
+				...getAuditRequestInfo(event)
+			});
+			return { action: 'alignEnrollmentRemote', enrollmentId: input.enrollmentId, check };
+		} catch (err) {
+			return remoteActionFailure(err, 'alignEnrollmentRemote', input.enrollmentId);
+		}
 	},
 
 	delete: async ({ params, locals }) => {

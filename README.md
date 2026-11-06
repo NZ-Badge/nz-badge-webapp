@@ -11,7 +11,8 @@ Il repository gestisce iscritti, corsi, card RFID/NFC, presenze, dispositivi reg
 ## Funzionalita'
 
 - dashboard con metriche su iscritti, card, presenze e device online
-- anagrafica iscritti con dettaglio corso, card associate e anomalie presenza
+- anagrafica iscritti con dettaglio corso, card associate, anomalie presenza e verifica/allineamento
+  del corso con l'API iscrizioni remota (vedi `docs/WEBHOOK.md`)
 - gestione card:
   - emissione card RFID con sessione di scrittura e conferma UID
   - pairing NFC diretto

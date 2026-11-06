@@ -242,21 +242,32 @@ async function withEnrollmentSyncLock<T>(fn: () => Promise<T>): Promise<T> {
 	}
 }
 
-async function fetchEnrollmentPage(url: URL, apiKey: string): Promise<ApiResponse> {
-	let response: Response;
+export class EnrollmentApiTimeoutError extends Error {
+	constructor() {
+		super(
+			`Timeout API iscrizioni: nessuna risposta entro ${ENROLLMENT_API_TIMEOUT_MS / 1000} secondi`
+		);
+		this.name = 'EnrollmentApiTimeoutError';
+	}
+}
+
+/** Authenticated GET to the enrollment API, with the shared timeout. */
+export async function requestEnrollmentApi(url: URL, apiKey: string): Promise<Response> {
 	try {
-		response = await fetch(url.toString(), {
+		return await fetch(url.toString(), {
 			headers: { Authorization: `Bearer ${apiKey}` },
 			signal: AbortSignal.timeout(ENROLLMENT_API_TIMEOUT_MS)
 		});
 	} catch (err) {
 		if (err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError')) {
-			throw new Error(
-				`Timeout API iscrizioni: nessuna risposta entro ${ENROLLMENT_API_TIMEOUT_MS / 1000} secondi`
-			);
+			throw new EnrollmentApiTimeoutError();
 		}
 		throw err;
 	}
+}
+
+async function fetchEnrollmentPage(url: URL, apiKey: string): Promise<ApiResponse> {
+	const response = await requestEnrollmentApi(url, apiKey);
 
 	if (!response.ok) {
 		throw new Error(`Errore API: ${response.status} ${response.statusText}`);
@@ -773,6 +784,20 @@ async function applyScheduleChange(
  * `externalId` are serialized; the insert uses `ON DUPLICATE KEY UPDATE` on the unique
  * `external_id` as a last line of defence against a concurrent first insert.
  */
+/**
+ * Creates or updates the single enrollment row described by `target` with the webhook rules
+ * (used to realign one course from the remote API without touching the other participants).
+ */
+export async function upsertEnrollmentTarget(target: EnrollmentTarget): Promise<void> {
+	const result: SyncResult = {
+		enrollmentsFound: 1,
+		enrollmentsCreated: 0,
+		subscribersCreated: 0,
+		errors: 0
+	};
+	await upsertEnrollmentRow(target, result, true);
+}
+
 async function upsertEnrollmentRow(
 	target: EnrollmentTarget,
 	result: SyncResult,

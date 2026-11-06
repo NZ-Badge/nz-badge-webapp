@@ -54,6 +54,28 @@ Comportamento:
 
 L'endpoint di test connessione usa lo stesso backend, ma interroga solo una pagina minima per verificare raggiungibilita' e autenticazione.
 
+## Verifica di un singolo corso
+
+Nel dettaglio iscritto, ogni box di "Iscrizioni ai corsi" ha il pulsante **Verifica remoto**
+(Amministratori e Operatori). Usa la stessa configurazione della sync pull e chiama:
+
+```text
+GET {apiUrl}/api/v1/enrollments/{id}    Authorization: Bearer <enrollment_api_key>
+```
+
+La risposta attesa e' `{ "data": { ... } }` con gli stessi campi di un elemento della lista;
+`404` indica un'iscrizione inesistente o nel cestino. L'`{id}` si ricava da `external_id`: per le
+righe dei partecipanti (`<id>_<index>`) si prova prima `<id>`, poi l'`external_id` intero.
+L'iscrizione remota e' accettata solo se genera esattamente la stessa riga locale.
+
+Sono confrontati: corso, edizione, tipo iscrizione, durata, stato, data inizio, data fine,
+calendario (`scheduleMode`) e giornate del corso, con le stesse regole dell'ingestione (un
+`endDate` remoto nullo o uno `scheduleMode` assente non sono differenze). La verifica non modifica
+nulla. Se ci sono differenze, **Allinea dal remoto** (con conferma) rilegge il remoto e aggiorna
+solo quella riga con le regole del webhook, incluse le date corso dell'iscritto collegato; le
+righe degli altri partecipanti non vengono toccate. L'operazione e' registrata in `audit_log`
+(`UPDATE`, `entity_type = 'enrollment'`, valori prima/dopo dei soli campi diversi).
+
 ## Webhook push
 
 Endpoint:

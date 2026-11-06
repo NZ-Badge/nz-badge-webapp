@@ -1,6 +1,16 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { Activity, CalendarDays, CircleCheck, Clock, TriangleAlert } from '@lucide/svelte';
+	import {
+		Activity,
+		CalendarDays,
+		CircleCheck,
+		Clock,
+		LoaderCircle,
+		RefreshCw,
+		TriangleAlert
+	} from '@lucide/svelte';
+	import type { SubmitFunction } from '@sveltejs/kit';
+	import type { RemoteCheckResult } from '$lib/services/enrollment-remote-check';
 	import { Badge } from '$lib/components/ui/badge';
 	import { Button } from '$lib/components/ui/button';
 	import { DatePicker } from '$lib/components/ui/date-picker';
@@ -44,6 +54,47 @@
 	let proposedEndDate = $state('');
 	let endDateForm: HTMLFormElement;
 	let endDateConfirmed = false;
+
+	// Verifica con l'API iscrizioni remota: esito locale alla card.
+	let remoteCheck = $state<RemoteCheckResult | null>(null);
+	let remoteError = $state('');
+	let remoteBusy = $state<'check' | 'align' | null>(null);
+	let confirmAlignOpen = $state(false);
+	let alignForm = $state<HTMLFormElement>();
+
+	function handleRemote(kind: 'check' | 'align'): SubmitFunction {
+		return () => {
+			remoteBusy = kind;
+			remoteError = '';
+			return async ({ result, update }) => {
+				remoteBusy = null;
+				if (result.type === 'success' && result.data?.check) {
+					remoteCheck = result.data.check as RemoteCheckResult;
+					// Dopo l'allineamento ricarica i dati del box senza toccare i form.
+					if (kind === 'align') await update({ reset: false });
+				} else if (result.type === 'failure') {
+					remoteError = String(result.data?.error ?? 'Verifica non riuscita');
+				} else {
+					remoteError = 'Verifica non riuscita. Riprova.';
+				}
+			};
+		};
+	}
+
+	function confirmAlign() {
+		confirmAlignOpen = false;
+		alignForm?.requestSubmit();
+	}
+
+	const remoteCheckedAt = $derived(
+		remoteCheck
+			? new Date(remoteCheck.checkedAt).toLocaleTimeString('it-IT', {
+					timeZone: 'Europe/Rome',
+					hour: '2-digit',
+					minute: '2-digit'
+				})
+			: ''
+	);
 
 	function confirmEndDateChange() {
 		confirmEndDateOpen = false;
@@ -285,8 +336,127 @@
 				<p id={errorId} class="w-full text-xs text-red-600" role="alert">{endDateError}</p>
 			{/if}
 		</form>
+
+		<div class="mt-4 border-t pt-3">
+			<form
+				method="POST"
+				action="?/checkEnrollmentRemote"
+				use:enhance={handleRemote('check')}
+				class="flex flex-wrap items-center gap-2"
+			>
+				<input type="hidden" name="enrollmentId" value={enrollment.id} />
+				<Button
+					type="submit"
+					variant="ghost"
+					size="sm"
+					disabled={remoteBusy !== null}
+					aria-busy={remoteBusy === 'check'}
+					data-tutorial-title="Verifica dati remoti"
+					data-tutorial-description="Confronta i dati di questo corso (titolo, edizione, stato, date di inizio e fine, calendario e giornate) con quelli dell'API iscrizioni remota e mostra le eventuali differenze, senza modificare nulla."
+				>
+					{#if remoteBusy === 'check'}
+						<LoaderCircle class="animate-spin" aria-hidden="true" />
+					{:else}
+						<RefreshCw aria-hidden="true" />
+					{/if}
+					Verifica remoto
+				</Button>
+				{#if remoteCheck && !remoteError}
+					<span class="text-xs text-muted-foreground">Controllo delle {remoteCheckedAt}</span>
+				{/if}
+			</form>
+
+			<div aria-live="polite">
+				{#if remoteError}
+					{@render notice('danger', 'Verifica non riuscita', remoteError)}
+				{:else if remoteCheck?.status === 'in_sync'}
+					{@render notice(
+						'positive',
+						'Dati allineati con il remoto',
+						'I dati del corso coincidono con quelli dell’API iscrizioni.'
+					)}
+				{:else if remoteCheck?.status === 'different'}
+					{@render notice(
+						'warning',
+						pluralize(
+							remoteCheck.differences.length,
+							'differenza con il remoto',
+							'differenze con il remoto'
+						),
+						'I dati locali del corso non coincidono con quelli dell’API iscrizioni.'
+					)}
+					<dl class="mt-2 divide-y rounded-lg border text-sm">
+						{#each remoteCheck.differences as difference (difference.field)}
+							<div class="grid gap-1 px-3 py-2 sm:grid-cols-[10rem_1fr_1fr] sm:gap-3">
+								<dt class="font-medium">{difference.label}</dt>
+								<dd>
+									<span class="text-xs text-muted-foreground">Locale:</span>
+									{difference.local}
+								</dd>
+								<dd>
+									<span class="text-xs text-muted-foreground">Remoto:</span>
+									{difference.remote}
+								</dd>
+							</div>
+						{/each}
+					</dl>
+					<form
+						bind:this={alignForm}
+						method="POST"
+						action="?/alignEnrollmentRemote"
+						use:enhance={handleRemote('align')}
+						class="mt-3"
+					>
+						<input type="hidden" name="enrollmentId" value={enrollment.id} />
+						<Button
+							type="button"
+							size="sm"
+							disabled={remoteBusy !== null}
+							aria-busy={remoteBusy === 'align'}
+							onclick={() => (confirmAlignOpen = true)}
+							data-tutorial-title="Allinea dal remoto"
+							data-tutorial-description="Aggiorna questo corso con i dati dell'API iscrizioni remota, con le stesse regole del webhook: date, calendario, giornate del corso e date corso dell'iscritto. Le altre iscrizioni non vengono modificate."
+						>
+							{#if remoteBusy === 'align'}
+								<LoaderCircle class="animate-spin" aria-hidden="true" />
+							{/if}
+							Allinea dal remoto
+						</Button>
+					</form>
+				{:else if remoteCheck}
+					{@render notice('danger', 'Verifica non riuscita', remoteCheck.message ?? '')}
+				{/if}
+			</div>
+		</div>
 	</footer>
 </article>
+
+<Dialog bind:open={confirmAlignOpen}>
+	<DialogContent>
+		<DialogHeader>
+			<DialogTitle>Allineare il corso con i dati remoti?</DialogTitle>
+		</DialogHeader>
+		<p class="text-sm">
+			I campi diversi verranno sostituiti con i valori dell’API iscrizioni. La modifica può cambiare
+			l’attribuzione delle presenze e il calcolo delle ore del corso.
+		</p>
+		<DialogFooter>
+			<Button
+				variant="outline"
+				onclick={() => (confirmAlignOpen = false)}
+				data-tutorial-title="Annulla allineamento"
+				data-tutorial-description="Chiude la conferma senza modificare i dati del corso."
+				>Annulla</Button
+			>
+			<Button
+				onclick={confirmAlign}
+				data-tutorial-title="Conferma allineamento"
+				data-tutorial-description="Aggiorna il corso con i dati remoti e registra l'operazione nel log di audit."
+				>Allinea</Button
+			>
+		</DialogFooter>
+	</DialogContent>
+</Dialog>
 
 <Dialog bind:open={confirmEndDateOpen}>
 	<DialogContent>
