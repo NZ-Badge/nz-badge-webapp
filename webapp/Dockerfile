@@ -36,12 +36,14 @@ RUN addgroup -g 1001 -S nodejs && \
 COPY --from=builder --chown=sveltekit:nodejs /app/build ./build
 COPY --from=builder --chown=sveltekit:nodejs /app/package.json ./package.json
 COPY --from=builder --chown=sveltekit:nodejs /app/node_modules ./node_modules
-# Copy migrations and scripts for init container / migration runner
-COPY --from=builder --chown=sveltekit:nodejs /app/src/lib/db/migrations ./src/lib/db/migrations
+# Copy scripts for the migration runner and the CLI jobs (weekly attendance summary,
+# subscriber merge). They run via tsx and import TypeScript sources from src/lib at
+# runtime, so ship the whole db (schema + migrations), services and utils trees instead
+# of single files: a missing transitive import breaks the job with ERR_MODULE_NOT_FOUND.
 COPY --from=builder --chown=sveltekit:nodejs /app/scripts ./scripts
-# The subscriber merge script imports these modules at runtime via tsx.
-COPY --from=builder --chown=sveltekit:nodejs /app/src/lib/db/schema.ts ./src/lib/db/schema.ts
-COPY --from=builder --chown=sveltekit:nodejs /app/src/lib/services/subscriber-merge.ts ./src/lib/services/subscriber-merge.ts
+COPY --from=builder --chown=sveltekit:nodejs /app/src/lib/db ./src/lib/db
+COPY --from=builder --chown=sveltekit:nodejs /app/src/lib/services ./src/lib/services
+COPY --from=builder --chown=sveltekit:nodejs /app/src/lib/utils ./src/lib/utils
 
 # Switch to non-root user
 USER sveltekit
