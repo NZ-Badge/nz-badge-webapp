@@ -57,6 +57,13 @@ export const actions: Actions = {
 			case 'nothing_to_resolve':
 				redirect(303, `/subscribers/${subscriberId}`);
 				break;
+			case 'empty':
+				return fail(400, {
+					action: 'resolve',
+					error: 'Inserisci le ore svolte per almeno un’anomalia.',
+					fieldErrors: {},
+					values: validation.values
+				});
 			case 'stale':
 				return fail(409, {
 					action: 'resolve',

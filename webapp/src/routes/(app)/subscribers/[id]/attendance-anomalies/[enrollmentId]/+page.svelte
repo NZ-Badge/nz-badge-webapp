@@ -11,15 +11,6 @@
 
 	let { data, form } = $props();
 
-	function formatHours(value: number | null | undefined) {
-		if (value === null || value === undefined) return '—';
-
-		return value.toLocaleString('it-IT', {
-			minimumFractionDigits: Number.isInteger(value) ? 0 : 2,
-			maximumFractionDigits: 2
-		});
-	}
-
 	function getFieldValue(fieldName: string) {
 		if (!form || !('values' in form)) return '';
 		const values = form.values as Record<string, string> | undefined;
@@ -119,14 +110,13 @@
 									type="number"
 									step="0.25"
 									min="0.25"
-									max={row.maxHours ?? undefined}
 									placeholder="Es. 3.5"
 									value={getFieldValue(row.fieldName)}
 									aria-invalid={Boolean(getFieldError(row.fieldName))}
 									aria-describedby={getFieldError(row.fieldName)
 										? `${row.fieldName}-error`
 										: undefined}
-									data-tutorial-description="Ore effettivamente svolte dopo questo ingresso: servono a calcolare e registrare l’uscita mancante."
+									data-tutorial-description="Ore effettivamente svolte dopo questo ingresso: servono a calcolare e registrare l’uscita mancante. Lascia vuoto il campo per non risolvere ora questa anomalia."
 								/>
 								{#if getFieldError(row.fieldName)}
 									<p id="{row.fieldName}-error" class="text-sm text-red-600">
@@ -136,8 +126,7 @@
 							</div>
 
 							<div class="text-sm text-muted-foreground space-y-1">
-								<p>Inserisci le ore effettivamente svolte per calcolare e registrare l’uscita.</p>
-								<p>Massimo inseribile: {formatHours(row.maxHours)} ore.</p>
+								<p class="font-medium text-foreground">Manca uscita</p>
 								{#if row.maxHours === 0}
 									<p class="text-red-600">
 										Questo ingresso non ha spazio utile prima del prossimo evento o della fine del
@@ -159,7 +148,7 @@
 				<Button
 					type="submit"
 					data-tutorial-title="Salva uscite"
-					data-tutorial-description="Registra le uscite calcolate dalle ore inserite e aggiorna il totale delle ore del corso."
+					data-tutorial-description="Registra le uscite calcolate dalle ore inserite e aggiorna il totale delle ore del corso. Vengono salvate solo le anomalie compilate; quelle lasciate vuote restano aperte."
 					>Salva uscite</Button
 				>
 			</div>

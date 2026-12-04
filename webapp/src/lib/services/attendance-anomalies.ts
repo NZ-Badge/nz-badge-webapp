@@ -192,13 +192,15 @@ export async function getAnomalyResolutionView(subscriberId: number, enrollmentI
 export type ResolutionValidation =
 	| { status: 'no_period' }
 	| { status: 'nothing_to_resolve' }
+	| { status: 'empty'; values: Record<string, string> }
 	| { status: 'stale'; values: Record<string, string> }
 	| { status: 'invalid'; fieldErrors: Record<string, string>; values: Record<string, string> }
 	| { status: 'valid'; resolutions: AnomalyResolution[] };
 
 /**
- * Valida le ore inserite per ogni anomalia e calcola le uscite da creare.
- * Funzione pura: `getValue` legge il valore del campo `hours_<entryId>` dal form.
+ * Valida le ore inserite e calcola le uscite da creare. I campi lasciati vuoti vengono
+ * ignorati, cosi' si puo' risolvere anche una sola anomalia alla volta; serve pero' almeno
+ * un valore. Funzione pura: `getValue` legge il valore del campo `hours_<entryId>` dal form.
  */
 export function validateAnomalyResolutions(
 	context: Pick<ResolutionContext, 'allAttendance' | 'summary' | 'period'> & {
@@ -225,9 +227,11 @@ export function validateAnomalyResolutions(
 		const stringValue = typeof rawValue === 'string' ? rawValue.trim() : '';
 		values[fieldName] = stringValue;
 
+		if (!stringValue) continue;
+
 		const hours = parseHours(rawValue);
 		if (hours === null) {
-			fieldErrors[fieldName] = 'Inserisci il numero di ore.';
+			fieldErrors[fieldName] = 'Inserisci un numero di ore valido.';
 			continue;
 		}
 
@@ -282,6 +286,10 @@ export function validateAnomalyResolutions(
 
 	if (Object.keys(fieldErrors).length > 0) {
 		return { status: 'invalid', fieldErrors, values };
+	}
+
+	if (resolutions.length === 0) {
+		return { status: 'empty', values };
 	}
 
 	return { status: 'valid', resolutions };

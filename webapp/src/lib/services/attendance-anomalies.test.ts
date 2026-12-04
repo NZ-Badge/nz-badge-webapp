@@ -93,6 +93,31 @@ describe('attendance anomaly resolution', () => {
 		});
 	});
 
+	it('resolves only the filled anomalies and ignores empty fields', () => {
+		const rows = [
+			row(30, 'entry', '2026-10-06T07:00:00.000Z'),
+			row(31, 'entry', '2026-10-06T12:00:00.000Z')
+		];
+		const ctx = {
+			allAttendance: rows,
+			summary: buildSubscriberCourseAttendanceSummary(enrollment, rows),
+			period: getEnrollmentAttendancePeriod(enrollment)
+		};
+		const second = getHoursFieldName(31);
+		const result = validateAnomalyResolutions(ctx, (name) => (name === second ? '2' : ''));
+
+		expect(result).toMatchObject({ status: 'valid', resolutions: [{ entryId: 31 }] });
+		expect(result.status === 'valid' && result.resolutions).toHaveLength(1);
+	});
+
+	it('requires at least one filled anomaly', () => {
+		const field = getHoursFieldName(10);
+		expect(validateAnomalyResolutions(context(), () => '  ')).toEqual({
+			status: 'empty',
+			values: { [field]: '' }
+		});
+	});
+
 	it('refuses enrollments without a valid period', () => {
 		const noPeriod = { ...enrollment, endDate: null };
 		const result = validateAnomalyResolutions(
