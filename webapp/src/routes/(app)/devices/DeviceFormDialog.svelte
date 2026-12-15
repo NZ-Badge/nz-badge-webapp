@@ -26,7 +26,7 @@
 		error = null
 	}: {
 		open?: boolean;
-		/** `null` per registrare un nuovo dispositivo. */
+		/** `null` per registrare un nuovo lettore. */
 		device?: EditableDevice | null;
 		/** Errore restituito dall'azione corrispondente. */
 		error?: string | null;
@@ -40,7 +40,7 @@
 <Dialog bind:open>
 	<DialogContent class="sm:max-w-md">
 		<DialogHeader>
-			<DialogTitle>{isEdit ? 'Modifica dispositivo' : 'Registra nuovo dispositivo'}</DialogTitle>
+			<DialogTitle>{isEdit ? 'Modifica lettore' : 'Registra nuovo lettore'}</DialogTitle>
 		</DialogHeader>
 		<form
 			method="POST"
@@ -57,7 +57,7 @@
 			{/if}
 
 			<div class="space-y-2">
-				<Label for="{prefix}-id">ID dispositivo</Label>
+				<Label for="{prefix}-id">ID lettore</Label>
 				{#if device}
 					<Input
 						id="{prefix}-id"
@@ -67,7 +67,7 @@
 						aria-describedby="{prefix}-id-help"
 					/>
 					<p id="{prefix}-id-help" class="text-xs text-muted-foreground">
-						L’ID dispositivo non può essere modificato.
+						L’ID lettore non può essere modificato.
 					</p>
 				{:else}
 					<Input
@@ -78,7 +78,7 @@
 						pattern="[a-zA-Z0-9_-]+"
 						title="Sono consentiti solo lettere, numeri, underscore e trattini"
 						aria-describedby="{prefix}-id-help"
-						data-tutorial-description="Identificatore univoco che il dispositivo userà per autenticarsi. Usa solo lettere, numeri, underscore e trattini."
+						data-tutorial-description="Identificatore univoco che il lettore userà per autenticarsi. Usa solo lettere, numeri, underscore e trattini."
 					/>
 					<p id="{prefix}-id-help" class="text-xs text-muted-foreground">
 						Identificatore univoco. Usa solo lettere, numeri, underscore e trattini.
@@ -88,7 +88,7 @@
 
 			{#if !device}
 				<div class="space-y-2">
-					<Label for="{prefix}-type">Tipo dispositivo</Label>
+					<Label for="{prefix}-type">Tipo lettore</Label>
 					<NativeSelect id="{prefix}-type" name="deviceType" value="reader" class="w-full">
 						<NativeSelectOption value="reader">Reader (rilevazione presenze)</NativeSelectOption>
 						<NativeSelectOption value="writer">Writer (programmazione card)</NativeSelectOption>
@@ -113,10 +113,10 @@
 						name="active"
 						value="true"
 						bind:checked={active}
-						data-tutorial-title="Dispositivo attivo"
-						data-tutorial-description="Se disattivi il dispositivo, le sue richieste vengono rifiutate finché non lo riattivi. Il token resta valido."
+						data-tutorial-title="Lettore attivo"
+						data-tutorial-description="Se disattivi il lettore, le sue richieste vengono rifiutate finché non lo riattivi. Il token resta valido."
 					/>
-					<Label for="{prefix}-active">Dispositivo attivo</Label>
+					<Label for="{prefix}-active">Lettore attivo</Label>
 				</div>
 			{/if}
 
@@ -132,7 +132,7 @@
 					data-tutorial="dialog.cancel">Annulla</Button
 				>
 				<Button type="submit" data-tutorial={isEdit ? 'form.save' : 'device.create'}>
-					{isEdit ? 'Salva modifiche' : 'Registra dispositivo'}
+					{isEdit ? 'Salva modifiche' : 'Registra lettore'}
 				</Button>
 			</DialogFooter>
 		</form>

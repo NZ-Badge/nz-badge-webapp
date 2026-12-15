@@ -7,10 +7,20 @@ import type { PageServerLoad, Actions } from './$types';
 import { hashDeviceToken, requireAdmin, requirePageAdmin } from '$lib/services/auth';
 import { parsePagination } from '$lib/utils/pagination';
 import { createLogger } from '$lib/server/logger';
+import { z } from 'zod';
 
 const log = createLogger('devices');
 
 const ITEMS_PER_PAGE = 20;
+
+/** Token casuale sicuro (48 caratteri URL-safe) e relativo hash da salvare. */
+function generateDeviceToken(): { token: string; tokenHash: string } {
+	const token = crypto.randomBytes(36).toString('base64url').slice(0, 48);
+	// Token casuale ad alta entropia: SHA-256 è sufficiente, niente hash lento.
+	return { token, tokenHash: hashDeviceToken(token) };
+}
+
+const regenerateTokenSchema = z.object({ id: z.coerce.number().int().positive() });
 
 export const load: PageServerLoad = async ({ url, locals }) => {
 	// Only admin can access device management
@@ -35,8 +45,15 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 	const totalPages = Math.ceil(total / ITEMS_PER_PAGE);
 	const devices = allDevices.slice(offset, offset + ITEMS_PER_PAGE);
 
+	// Elenco completo (non paginato) dei reader, per il configuratore USB.
+	const readers = allDevices
+		.filter((device) => device.deviceType === 'reader')
+		.map((device) => ({ id: device.id, deviceId: device.deviceId, location: device.location }))
+		.sort((a, b) => a.deviceId.localeCompare(b.deviceId));
+
 	return {
 		devices,
+		readers,
 		page,
 		totalPages,
 		total,
@@ -61,27 +78,23 @@ export const actions: Actions = {
 
 		// Validation
 		if (!deviceId) {
-			return fail(400, { action: 'create', error: 'L’ID dispositivo è obbligatorio' });
+			return fail(400, { action: 'create', error: 'L’ID lettore è obbligatorio' });
 		}
 		if (!/^[a-zA-Z0-9_-]+$/.test(deviceId)) {
 			return fail(400, {
 				action: 'create',
-				error: 'L’ID dispositivo può contenere solo lettere, numeri, underscore e trattini'
+				error: 'L’ID lettore può contenere solo lettere, numeri, underscore e trattini'
 			});
 		}
 		if (!deviceType || (deviceType !== 'reader' && deviceType !== 'writer')) {
 			return fail(400, {
 				action: 'create',
-				error: 'Il tipo dispositivo deve essere reader o writer'
+				error: 'Il tipo lettore deve essere reader o writer'
 			});
 		}
 
 		try {
-			// Generate a secure random token (48 chars, URL-safe)
-			const token = crypto.randomBytes(36).toString('base64url').slice(0, 48);
-
-			// Hash the token with SHA-256 (random high-entropy token: no slow hash needed)
-			const tokenHash = hashDeviceToken(token);
+			const { token, tokenHash } = generateDeviceToken();
 
 			// Check if device already exists
 			const existing = await db
@@ -91,7 +104,7 @@ export const actions: Actions = {
 				.limit(1);
 
 			if (existing.length > 0) {
-				return fail(400, { action: 'create', error: 'L’ID dispositivo esiste già' });
+				return fail(400, { action: 'create', error: 'L’ID lettore esiste già' });
 			}
 
 			// Insert into database
@@ -109,11 +122,11 @@ export const actions: Actions = {
 				success: true,
 				deviceId,
 				token,
-				message: 'Dispositivo registrato. Copia ora il token: non verrà più mostrato.'
+				message: 'Lettore registrato. Copia ora il token: non verrà più mostrato.'
 			};
 		} catch (err) {
 			log.error('Failed to create device', { err });
-			return fail(500, { action: 'create', error: 'Impossibile registrare il dispositivo' });
+			return fail(500, { action: 'create', error: 'Impossibile registrare il lettore' });
 		}
 	},
 
@@ -132,7 +145,7 @@ export const actions: Actions = {
 		const active = formData.get('active')?.toString() === 'true';
 
 		if (isNaN(id)) {
-			return fail(400, { action: 'update', error: 'ID dispositivo non valido' });
+			return fail(400, { action: 'update', error: 'ID lettore non valido' });
 		}
 
 		try {
@@ -147,7 +160,58 @@ export const actions: Actions = {
 			return { action: 'update', success: true };
 		} catch (err) {
 			log.error('Failed to update device', { err });
-			return fail(500, { action: 'update', error: 'Impossibile aggiornare il dispositivo' });
+			return fail(500, { action: 'update', error: 'Impossibile aggiornare il lettore' });
+		}
+	},
+
+	/**
+	 * Genera un nuovo token per un reader esistente e lo restituisce una sola volta, perché il
+	 * browser lo invii al lettore con `server set`. Il token precedente smette subito di valere.
+	 */
+	regenerateToken: async ({ request, locals }) => {
+		try {
+			const user = await locals.verifyStaffOrAdmin();
+			requireAdmin(user);
+		} catch {
+			return fail(401, { action: 'regenerateToken', error: 'Non autorizzato' });
+		}
+
+		const parsed = regenerateTokenSchema.safeParse(Object.fromEntries(await request.formData()));
+		if (!parsed.success) {
+			return fail(400, { action: 'regenerateToken', error: 'Lettore non valido' });
+		}
+
+		try {
+			const [device] = await db
+				.select({ deviceId: deviceRegistry.deviceId, deviceType: deviceRegistry.deviceType })
+				.from(deviceRegistry)
+				.where(eq(deviceRegistry.id, parsed.data.id))
+				.limit(1);
+
+			if (!device) {
+				return fail(404, { action: 'regenerateToken', error: 'Lettore non trovato' });
+			}
+			if (device.deviceType !== 'reader') {
+				return fail(400, {
+					action: 'regenerateToken',
+					error: 'Il token si può rigenerare qui solo per i lettori presenze (reader)'
+				});
+			}
+
+			const { token, tokenHash } = generateDeviceToken();
+			await db
+				.update(deviceRegistry)
+				.set({ tokenHash })
+				.where(eq(deviceRegistry.id, parsed.data.id));
+
+			log.info('Device token regenerated', { deviceId: device.deviceId });
+			return { action: 'regenerateToken', success: true, deviceId: device.deviceId, token };
+		} catch (err) {
+			log.error('Failed to regenerate device token', { err });
+			return fail(500, {
+				action: 'regenerateToken',
+				error: 'Impossibile rigenerare il token'
+			});
 		}
 	},
 
@@ -164,7 +228,7 @@ export const actions: Actions = {
 		const id = parseInt(formData.get('id')?.toString() ?? '', 10);
 
 		if (isNaN(id)) {
-			return fail(400, { action: 'delete', error: 'ID dispositivo non valido' });
+			return fail(400, { action: 'delete', error: 'ID lettore non valido' });
 		}
 
 		try {
@@ -172,7 +236,7 @@ export const actions: Actions = {
 			return { action: 'delete', success: true };
 		} catch (err) {
 			log.error('Failed to delete device', { err });
-			return fail(500, { action: 'delete', error: 'Impossibile eliminare il dispositivo' });
+			return fail(500, { action: 'delete', error: 'Impossibile eliminare il lettore' });
 		}
 	}
 };

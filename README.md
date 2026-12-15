@@ -462,6 +462,33 @@ Flusso sintetico:
 
 Per la cancellazione fisica vale un flusso simile via `POST /api/v1/card/erase` e conferma successiva.
 
+### Configurazione del reader via USB
+
+In `/devices` il pulsante **Configura dispositivo** apre un configuratore che usa WebSerial (Chrome
+o Edge) per parlare con la console seriale del firmware reader-station, versione 2.0.8 o successiva
+(vedi `firmware/reader-station/docs/CONSOLE.md`). Il caso d'uso principale è il cambio della rete WiFi
+senza reset di fabbrica: device ID, token e coda offline restano intatti.
+
+- All'apertura, la connessione del writer nella toolbar viene chiusa. Dopo la scelta della porta, il
+  configuratore entra in console e controlla il banner `=== Reader Station x.y.z ===`. Se non lo trova,
+  per esempio con il writer collegato, mostra un errore.
+- Flusso base: **Connetti**, **Cerca reti** (`wifi scan`), password, **Salva WiFi** (`wifi set`). Al
+  salvataggio il lettore si riavvia. **Verifica connessione** legge `wifi status` e mostra la rete a cui
+  il lettore è collegato, con IP e segnale, oppure la rete salvata se non è collegato.
+- Se `wifi scan` risponde `result` negativo, la scansione è fallita: di solito succede mentre il lettore
+  tenta di ricollegarsi alla rete salvata. Il configuratore riprova fino a 3 volte e poi propone di
+  scrivere il nome della rete a mano.
+- Nella sezione **Avanzate** si trovano `server set` (Device ID, token, API URL), **Rigenera token e
+  invia**, le azioni rapide (`status`, `wifi status`, `queue status`, `queue sync`, `ota check`,
+  `reboot`) e un terminale per comandi liberi. `exit`, `reboot` e `reset` sono esclusi dal terminale.
+- **Rigenera token e invia** usa l'action `?/regenerateToken` della pagina, riservata agli admin e solo
+  per i dispositivi di tipo `reader`. L'action sostituisce subito l'hash del token, quindi quello
+  precedente smette di funzionare. Il nuovo token passa una sola volta al browser, che lo invia al
+  lettore con `server set`.
+- Il configuratore controlla i limiti del firmware prima di inviare: righe fino a 127 caratteri,
+  nessun carattere `"`, SSID fino a 32 byte, password fino a 63 byte. Password e token vengono
+  mascherati nel log.
+
 ## Firmware OTA
 
 Le release vengono caricate dalla pagina `/firmware` e salvate su filesystem locale in:

@@ -87,7 +87,7 @@
 				<div
 					class="rounded-md border border-green-200 bg-green-50 px-4 py-3 text-sm font-medium text-green-800"
 				>
-					Configurazione completata. Il dispositivo si sta riavviando e si connetterà al WiFi.
+					Configurazione completata. Il lettore si sta riavviando e si connetterà al WiFi.
 				</div>
 			{:else if provisionState === 'error'}
 				<div class="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
@@ -102,7 +102,7 @@
 				<div class="flex items-center gap-2 rounded-md border border-blue-200 bg-blue-50 px-4 py-3">
 					<span class="inline-block h-2 w-2 animate-pulse rounded-full bg-blue-400"></span>
 					<span class="text-sm text-blue-800">
-						In ascolto... <strong>Resetta il dispositivo</strong> premendo il tasto RESET sull'ESP.
+						In ascolto... <strong>Resetta il lettore</strong> premendo il tasto RESET sull'ESP.
 					</span>
 				</div>
 			{:else if provisionState === 'sending'}
@@ -132,7 +132,7 @@
 					class="h-60 overflow-y-auto rounded bg-slate-900 p-3 font-mono text-xs"
 				>
 					{#if logs.length === 0}
-						<span class="text-slate-500 italic">In attesa di output dal dispositivo...</span>
+						<span class="text-slate-500 italic">In attesa di output dal lettore...</span>
 					{:else}
 						{#each logs as entry (entry.id)}
 							<div class={logTone[entry.type]}>

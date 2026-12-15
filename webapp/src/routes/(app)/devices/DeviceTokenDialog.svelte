@@ -33,7 +33,7 @@
 <Dialog bind:open>
 	<DialogContent class="sm:max-w-lg">
 		<DialogHeader>
-			<DialogTitle>Dispositivo registrato</DialogTitle>
+			<DialogTitle>Lettore registrato</DialogTitle>
 		</DialogHeader>
 		<div class="space-y-4">
 			<div class="rounded-md border border-amber-200 bg-amber-50 p-4">
@@ -44,7 +44,7 @@
 
 			{#if token}
 				<div class="space-y-2">
-					<p class="text-sm font-medium">Token dispositivo (JWT)</p>
+					<p class="text-sm font-medium">Token lettore (JWT)</p>
 					<div class="flex gap-2">
 						<code class="flex-1 overflow-x-auto rounded bg-muted px-3 py-2 text-xs break-all">
 							{token}
@@ -56,10 +56,10 @@
 				<!-- Primario: configurazione tramite captive portal -->
 				<div class="space-y-3 rounded-md border border-green-200 bg-green-50 p-4">
 					<p class="text-sm font-semibold text-green-900">
-						Configura il dispositivo via captive portal
+						Configura il lettore via captive portal
 					</p>
 					<ol class="list-inside list-decimal space-y-1 text-sm text-green-800">
-						<li>Accendi il dispositivo (premi RESET o collega l’alimentazione)</li>
+						<li>Accendi il lettore (premi RESET o collega l’alimentazione)</li>
 						<li>
 							Sul telefono o PC connettiti al WiFi <code class="rounded bg-card/70 px-1 text-xs"
 								>reader-XXXXXX</code
@@ -74,11 +74,11 @@
 					</ol>
 					<dl class="space-y-2 rounded bg-card/70 p-2">
 						<div class="flex items-center gap-2">
-							<dt class="w-24 shrink-0 text-xs text-green-700">ID dispositivo:</dt>
+							<dt class="w-24 shrink-0 text-xs text-green-700">ID lettore:</dt>
 							<dd class="flex-1 font-mono text-xs break-all">{deviceId}</dd>
 							<CopyButton
 								value={deviceId}
-								label="Copia ID dispositivo"
+								label="Copia ID lettore"
 								variant="ghost"
 								class="size-6"
 								iconSize={12}
@@ -110,7 +110,7 @@
 					<div class="space-y-2 border-t px-3 pt-2 pb-3">
 						{#if serialSupported}
 							<p class="text-xs text-muted-foreground">
-								Collega il dispositivo via USB e clicca il bottone, poi resetta:
+								Collega il lettore via USB e clicca il bottone, poi resetta:
 							</p>
 							<Button size="sm" onclick={onProvision} data-tutorial="device.provision-usb">
 								<Usb size={14} aria-hidden="true" /> Configurazione automatica via USB

@@ -23,13 +23,14 @@
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
 	import { browser } from '$app/environment';
-	import { Pencil, Trash2, Plus } from '@lucide/svelte';
+	import { Pencil, Trash2, Plus, Settings2 } from '@lucide/svelte';
 	import { connection, disconnect } from '$lib/stores/webserial.svelte';
 	import { formatDateTimeIT } from '$lib/utils/date.js';
 	import { DEVICE_TYPE } from '$lib/labels';
 	import DeviceFormDialog from './DeviceFormDialog.svelte';
 	import DeviceTokenDialog from './DeviceTokenDialog.svelte';
 	import DeviceProvisionerDialog from './DeviceProvisionerDialog.svelte';
+	import DeviceConfiguratorDialog from './DeviceConfiguratorDialog.svelte';
 
 	let { data, form } = $props();
 
@@ -44,6 +45,7 @@
 	let deleteDevice = $state<Device | null>(null);
 	let deleteDialogOpen = $state(false);
 	let provisionerOpen = $state(false);
+	let configuratorOpen = $state(false);
 
 	// Il token viene restituito una sola volta dall'azione `create`: il dialog si apre a ogni
 	// nuova registrazione riuscita e l'utente può chiuderlo.
@@ -63,6 +65,13 @@
 		// propria, quindi chiudiamo prima quella della toolbar.
 		if (connection.state === 'connected') await disconnect();
 		provisionerOpen = true;
+	}
+
+	async function openConfigurator() {
+		// Il configuratore apre una porta dedicata al reader: chiudiamo il writer della toolbar
+		// per evitare di confondere i due dispositivi (e i conflitti sulla stessa porta).
+		if (connection.state === 'connected') await disconnect();
+		configuratorOpen = true;
 	}
 
 	function formatDate(date: Date | null) {
@@ -85,21 +94,31 @@
 
 <div class="space-y-4">
 	<PageHeader
-		title="Dispositivi"
-		description="Gestisci i lettori delle presenze e i dispositivi per scrivere le tessere. Controlla lo stato e autorizza nuovi dispositivi."
+		title="Lettori"
+		description="Gestisci i lettori delle presenze e quelli per scrivere le tessere (writer). Controlla lo stato e autorizza nuovi lettori."
 	>
-		<Button onclick={() => (createDialogOpen = true)} data-tutorial="device.create"
-			><Plus size={16} aria-hidden="true" /> Registra dispositivo</Button
-		>
+		<div class="flex flex-wrap gap-2">
+			<Button
+				variant="outline"
+				onclick={openConfigurator}
+				disabled={!serialSupported}
+				title={serialSupported ? undefined : 'Richiede Chrome o Edge (Web Serial)'}
+				data-tutorial="device.configure"
+				><Settings2 size={16} aria-hidden="true" /> Configura dispositivo</Button
+			>
+			<Button onclick={() => (createDialogOpen = true)} data-tutorial="device.create"
+				><Plus size={16} aria-hidden="true" /> Registra lettore</Button
+			>
+		</div>
 	</PageHeader>
 
 	<form method="GET" class="filter-panel" data-sveltekit-keepfocus>
 		<label class="grid min-w-0 flex-1 gap-1.5 text-sm font-medium">
-			Cerca dispositivi
+			Cerca lettori
 			<Input
 				type="search"
 				name="q"
-				placeholder="Cerca ID dispositivo o posizione..."
+				placeholder="Cerca ID lettore o posizione..."
 				value={data.q}
 				class="w-full"
 			/>
@@ -114,7 +133,7 @@
 		<Table embedded>
 			<TableHeader>
 				<TableRow>
-					<TableHead>ID dispositivo</TableHead>
+					<TableHead>ID lettore</TableHead>
 					<TableHead>Tipo</TableHead>
 					<TableHead>Posizione</TableHead>
 					<TableHead>Stato</TableHead>
@@ -157,7 +176,7 @@
 									onclick={() => openEdit(device)}
 									aria-label={`Modifica ${device.deviceId}`}
 									data-tutorial-title={`Modifica ${device.deviceId}`}
-									data-tutorial-description="Apre il modulo per cambiare la posizione o lo stato operativo di questo dispositivo."
+									data-tutorial-description="Apre il modulo per cambiare la posizione o lo stato operativo di questo lettore."
 								>
 									<Pencil size={16} aria-hidden="true" />
 								</Button>
@@ -170,7 +189,7 @@
 									}}
 									aria-label={`Elimina ${device.deviceId}`}
 									data-tutorial-title={`Elimina ${device.deviceId}`}
-									data-tutorial-description="Apre la conferma per eliminare questo dispositivo e revocarne l’accesso."
+									data-tutorial-description="Apre la conferma per eliminare questo lettore e revocarne l’accesso."
 								>
 									<Trash2 size={16} aria-hidden="true" />
 								</Button>
@@ -180,12 +199,12 @@
 				{:else}
 					<TableRow>
 						<TableCell colspan={7} data-empty>
-							Nessun dispositivo registrato.
+							Nessun lettore registrato.
 							<Button
 								variant="link"
 								onclick={() => (createDialogOpen = true)}
 								data-tutorial-title="Registrane uno ora"
-								data-tutorial-description="Apre il modulo per autorizzare il primo dispositivo e generare le sue credenziali."
+								data-tutorial-description="Apre il modulo per autorizzare il primo lettore e generare le sue credenziali."
 								>Registrane uno ora</Button
 							>
 						</TableCell>
@@ -199,7 +218,7 @@
 			totalPages={data.totalPages}
 			total={data.total}
 			getPageHref={buildListUrl}
-			ariaLabel="Paginazione dispositivi"
+			ariaLabel="Paginazione lettori"
 		/>
 	</TablePanel>
 </div>
@@ -232,17 +251,19 @@
 	{apiUrl}
 />
 
+<DeviceConfiguratorDialog bind:open={configuratorOpen} readers={data.readers} {apiUrl} />
+
 <Dialog bind:open={deleteDialogOpen}>
 	<DialogContent>
 		<DialogHeader>
-			<DialogTitle>Elimina dispositivo</DialogTitle>
+			<DialogTitle>Elimina lettore</DialogTitle>
 		</DialogHeader>
 		<p>
-			Sei sicuro di voler eliminare il dispositivo <strong>{deleteDevice?.deviceId}</strong>?
+			Sei sicuro di voler eliminare il lettore <strong>{deleteDevice?.deviceId}</strong>?
 		</p>
 		<p class="text-sm text-muted-foreground">
-			L’accesso del dispositivo verrà revocato in modo permanente. Per tornare operativo dovrà
-			essere registrato di nuovo.
+			L’accesso del lettore verrà revocato in modo permanente. Per tornare operativo dovrà essere
+			registrato di nuovo.
 		</p>
 		{#if actionError('delete')}
 			<p class="text-sm text-red-600" role="alert">{actionError('delete')}</p>

@@ -113,7 +113,7 @@
 			...(isUserAdmin
 				? [
 						link('/card-diagnostics', 'Verifica tessera', ScanLine),
-						link('/devices', 'Dispositivi', Cpu),
+						link('/devices', 'Lettori', Cpu),
 						link('/firmware', 'Aggiornamenti', Microchip),
 						link('/settings', 'Impostazioni', Settings),
 						link('/admin/maintenance', 'Manutenzione', DatabaseBackup)

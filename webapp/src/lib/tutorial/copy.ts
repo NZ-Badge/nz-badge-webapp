@@ -288,11 +288,16 @@ export const TUTORIAL_COPY = {
 		description: 'Rende nuovamente utilizzabile la tessera per registrare ingressi e uscite.'
 	},
 
-	// ─── Dispositivi e firmware ──────────────────────────────────────────────
+	// ─── Lettori e firmware ──────────────────────────────────────────────
 	'device.create': {
-		title: 'Registra dispositivo',
+		title: 'Registra lettore',
 		description:
 			'Apre il modulo per autorizzare un nuovo reader o writer e generare le credenziali necessarie.'
+	},
+	'device.configure': {
+		title: 'Configura dispositivo',
+		description:
+			'Apre il configuratore USB del lettore presenze: cambia la rete WiFi senza reset e senza perdere le timbrature in coda. In Avanzate: credenziali server, rigenerazione token, stato, coda, riavvio e terminale. Richiede Chrome o Edge; se il writer è connesso viene disconnesso.'
 	},
 	'device.provision-usb': {
 		title: 'Configurazione automatica via USB',
@@ -302,11 +307,11 @@ export const TUTORIAL_COPY = {
 	'device.provision-send': {
 		title: 'Invia ora',
 		description:
-			'Invia subito al dispositivo collegato i dati di configurazione mostrati in questa finestra.'
+			'Invia subito al lettore collegato i dati di configurazione mostrati in questa finestra.'
 	},
 	'device.provision-close': {
 		description:
-			'Chiude la procedura di configurazione e torna all’elenco dei dispositivi. Se è ancora in corso, la connessione USB viene interrotta.'
+			'Chiude la procedura di configurazione e torna all’elenco dei lettori. Se è ancora in corso, la connessione USB viene interrotta.'
 	},
 	'firmware.upload': {
 		title: 'Carica',
